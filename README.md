@@ -29,6 +29,10 @@ python3 track.py schedule            # Cursor users: python3 cursor_track.py sch
 It asks for the key (input hidden), checks it with Datadog, stores it in your login Keychain (item
 `skill-tracking-datadog`), installs a LaunchAgent that runs every Monday at 10:00 (or at the next wake if the laptop was
 asleep), and sends once right away so you can see it work. The output ends with `sent N weekly metric series`.
+If Datadog can't be reached (for example right after the laptop wakes), the job retries for about 3 minutes, then logs
+`could not reach Datadog`; the next weekly run sends those weeks again. The job starts Python as `/usr/bin/env python3`
+when that finds Python 3.12+, so Homebrew upgrades don't break it; otherwise `schedule` warns that you must run it again
+after upgrading Python.
 
 **Check, update, remove:**
 
@@ -76,7 +80,7 @@ Inspect before sharing: `python3 -m json.tool out.json | less`, or `python3 trac
 
 ## One-off export (hackathon flow)
 
-The organizer builds one file with `python3 skill_tracking/build_pyz.py` and shares `skill-tracking.pyz`. Then:
+The organizer builds one file with `python3 build_pyz.py` from a checkout and shares `skill-tracking.pyz`. Then:
 
 ```
 python3 ~/Downloads/skill-tracking.pyz collect
@@ -88,8 +92,8 @@ change), prints a summary and the file path. Check the file, then send it to the
 or when it is signed out, the run warns and collects without PR data; `--no-github` does that on purpose. Private or
 missing PRs become nulls and a warning count on stderr.
 
-From a checkout instead: `python3 /path/to/skill_tracking/track.py collect`. To call it by name, link it once:
-`ln -s /path/to/skill_tracking/track.py ~/.local/bin/skill-tracking`.
+From a checkout instead: `python3 /path/to/skill-tracking/track.py collect`. To call it by name, link it once:
+`ln -s /path/to/skill-tracking/track.py ~/.local/bin/skill-tracking`.
 
 Claude Code in VS Code, JetBrains and the desktop app writes to the same `~/.claude/projects` folder, so those sessions are
 included. Continued or resumed sessions count too: their copied history decides scope, and only their own lines are counted.
@@ -179,4 +183,4 @@ values rather than adding up. `--no-logs` sends only these metrics; `--no-metric
   and a PR with any unpriced model has `cost_usd_total` null.
 - PRs only use sessions inside the `--since-days` window.
 
-Run tests from anywhere: `python3 -m unittest discover -s /path/to/skill_tracking -t /path/to/skill_tracking`.
+Run tests from anywhere: `python3 -m unittest discover -s /path/to/skill-tracking -t /path/to/skill-tracking`.

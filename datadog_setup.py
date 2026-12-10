@@ -3,9 +3,9 @@
 
 Run in your own terminal with DD_API_KEY and DD_APP_KEY exported (DD_SITE optional):
 
-    python3 skill_tracking/datadog_setup.py export-a.json export-b.json
-    python3 skill_tracking/datadog_setup.py --no-upload            # metrics and dashboard only
-    python3 skill_tracking/datadog_setup.py --write-dashboard dashboard.json   # JSON for UI import, no keys needed
+    python3 datadog_setup.py export-a.json export-b.json
+    python3 datadog_setup.py --no-upload            # metrics and dashboard only
+    python3 datadog_setup.py --write-dashboard dashboard.json   # JSON for UI import, no keys needed
 """
 import argparse
 import json

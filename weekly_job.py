@@ -14,6 +14,7 @@ LAUNCH_AGENTS = Path.home() / "Library" / "LaunchAgents"
 LOGS = Path.home() / "Library" / "Logs"
 SOURCE_DIR = Path(__file__).resolve().parent
 SYSTEM_PATH = ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin"]
+ENV_PYTHON = ["/usr/bin/env", "python3"]
 
 
 def label(tool_name):
@@ -58,12 +59,24 @@ def install_archive(tool_name, entry_point, state_dir=STATE_DIR):
     return target
 
 
-def launch_agent(tool_name, python, archive, weekday, hour, path_entries):
+def job_path(path_entries):
+    return ":".join(dict.fromkeys(path_entries))
+
+
+def python_command(path_entries, run=subprocess.run):
+    """How the job starts Python: `/usr/bin/env python3` when the job's PATH finds a new-enough python3, so a Homebrew
+    upgrade that removes the running interpreter's versioned folder doesn't break the job; else the running interpreter."""
+    check = run(ENV_PYTHON + ["-c", "import sys; sys.exit(sys.version_info < (3, 12))"],
+                env={"PATH": job_path(path_entries)}, capture_output=True)
+    return ENV_PYTHON if check.returncode == 0 else [sys.executable]
+
+
+def launch_agent(tool_name, python_command, archive, weekday, hour, path_entries):
     return {
         "Label": label(tool_name),
-        "ProgramArguments": [python, str(archive), "send"],
+        "ProgramArguments": [*python_command, str(archive), "send"],
         "StartCalendarInterval": {"Weekday": weekday, "Hour": hour, "Minute": 0},
-        "EnvironmentVariables": {"PATH": ":".join(dict.fromkeys(path_entries))},
+        "EnvironmentVariables": {"PATH": job_path(path_entries)},
         "StandardOutPath": str(log_path(tool_name)),
         "StandardErrorPath": str(log_path(tool_name)),
         "ProcessType": "Background",
@@ -71,7 +84,8 @@ def launch_agent(tool_name, python, archive, weekday, hour, path_entries):
 
 
 def path_entries():
-    found = [str(Path(tool).parent) for tool in (shutil.which("gh"), sys.executable) if tool]
+    """PATH for the job: gh's folder, then python3's folders (the unversioned link first), then the system folders."""
+    found = [str(Path(tool).parent) for tool in (shutil.which("gh"), shutil.which("python3"), sys.executable) if tool]
     return found + SYSTEM_PATH
 
 
