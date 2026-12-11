@@ -126,17 +126,13 @@ def weekly_trends():
              "(Metrics Catalog > Actions > Manage Historical Metrics). Historical metrics can't be distributions, so these are "
              "means. PR efficiency is by week opened, quality by week merged. Re-uploading the same exports replaces "
              "values rather than doubling them."),
-        weekly_count("PRs opened per week by PR repo", "pr.opened", PR_SCOPE, "pr_repo"),
-        weekly_count("Sessions per week by entry skill", "session.started", SESSION_SCOPE, "entry_skill"),
-        weekly_count("PRs merged per week by PR repo", "pr.merged", PR_SCOPE, "pr_repo"),
+        weekly_count("Skill PRs opened per week", "pr.opened", PR_SCOPE, None),
+        weekly_count("Sessions per week", "session.started", SESSION_SCOPE, None),
         weekly_mean("Mean cost per PR (USD), week opened", "pr", "cost_usd_total", PR_SCOPE),
         weekly_mean("Mean time to PR (hours), week opened", "pr", "time_to_pr_hours", PR_SCOPE),
         weekly_mean("Mean interventions per PR, week opened", "pr", "interventions", PR_SCOPE),
         weekly_mean("Mean rework ratio, week merged", "pr", "rework_ratio", PR_SCOPE),
-        weekly_mean("Mean human review threads per PR, week merged", "pr", "review_threads_human", PR_SCOPE),
-        weekly_mean("Green on open (%), merged PRs by week opened", "pr", "green_on_open", PR_SCOPE, factor="100 * "),
-        weekly_mean("Mean cost per PR by skill hash, week opened", "pr", "cost_usd_total", PR_SCOPE, "skill_hash"),
-        weekly_mean("Mean rework ratio by skill hash, week merged", "pr", "rework_ratio", PR_SCOPE, "skill_hash"),
+        weekly_mean("Green on open (%), by week opened", "pr", "green_on_open", PR_SCOPE, factor="100 * "),
     ])
 
 
