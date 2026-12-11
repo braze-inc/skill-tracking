@@ -15,13 +15,33 @@ from tests import fixtures as f
 
 class LaunchAgentTest(unittest.TestCase):
     def test_runs_send_weekly_with_a_path_that_finds_gh(self):
-        agent = weekly_job.launch_agent("skill-tracking", "/py/bin/python3", Path("/s/skill-tracking.pyz"), 1, 10,
+        agent = weekly_job.launch_agent("skill-tracking", weekly_job.ENV_PYTHON, Path("/s/skill-tracking.pyz"), 1, 10,
                                         ["/gh/bin", "/py/bin", "/usr/bin", "/gh/bin"])
         self.assertEqual(agent["Label"], "com.braze.skill-tracking")
-        self.assertEqual(agent["ProgramArguments"], ["/py/bin/python3", "/s/skill-tracking.pyz", "send"])
+        self.assertEqual(agent["ProgramArguments"], ["/usr/bin/env", "python3", "/s/skill-tracking.pyz", "send"])
         self.assertEqual(agent["StartCalendarInterval"], {"Weekday": 1, "Hour": 10, "Minute": 0})
         self.assertEqual(agent["EnvironmentVariables"]["PATH"], "/gh/bin:/py/bin:/usr/bin")
         self.assertTrue(agent["StandardOutPath"].endswith("Library/Logs/skill-tracking.log"))
+
+
+class PythonCommandTest(unittest.TestCase):
+    def test_uses_env_python3_when_the_job_path_finds_a_new_enough_one(self):
+        calls = []
+
+        def run(command, **kwargs):
+            calls.append((command, kwargs["env"]))
+            return subprocess.CompletedProcess(command, 0)
+
+        self.assertEqual(weekly_job.python_command(["/a", "/b"], run), ["/usr/bin/env", "python3"])
+        self.assertEqual(calls[0][0][:2], ["/usr/bin/env", "python3"])
+        self.assertEqual(calls[0][1], {"PATH": "/a:/b"})
+
+    def test_falls_back_to_the_running_interpreter(self):
+        run = lambda command, **kwargs: subprocess.CompletedProcess(command, 1)
+        self.assertEqual(weekly_job.python_command(["/a"], run), [sys.executable])
+
+    def test_real_check_accepts_this_interpreter(self):
+        self.assertEqual(weekly_job.python_command([str(Path(sys.executable).parent)]), weekly_job.ENV_PYTHON)
 
 
 class ArchiveTest(unittest.TestCase):
@@ -64,6 +84,19 @@ class SendDryRunTest(unittest.TestCase):
             self.assertEqual(len(export["sessions"]), 1)
             self.assertIn("nothing sent", out.getvalue())
             self.assertNotIn(f.SECRET, out.getvalue())
+
+
+class SendFailureTest(unittest.TestCase):
+    def test_unreachable_datadog_exits_with_a_clear_line(self):
+        import urllib.error
+        from unittest import mock
+
+        with tempfile.TemporaryDirectory() as root, \
+                mock.patch.dict("os.environ", {"DD_API_KEY": "k"}), \
+                mock.patch("upload.api_key_is_valid", side_effect=urllib.error.URLError("no route to host")):
+            with self.assertRaises(SystemExit) as raised:
+                track.main(["send", "--projects-dir", root, "--no-github", "--state-dir", root])
+        self.assertIn("could not reach Datadog (no route to host)", str(raised.exception))
 
 
 if __name__ == "__main__":

@@ -17,7 +17,7 @@ import urllib.request
 from collections import defaultdict
 from datetime import datetime
 
-from upload import tags_for
+from upload import default_opener, tags_for
 
 PREFIX = "skill_tracking.weekly.v2"
 PR_OPENED_VALUES = ["cost_usd_total", "time_to_pr_hours", "interventions", "session_count"]
@@ -102,7 +102,8 @@ def series_url(environ=os.environ):
     return f"https://api.{environ.get('DD_SITE', 'datadoghq.com')}/api/v2/series"
 
 
-def post_series(series, url, api_key, opener=urllib.request.urlopen):
+def post_series(series, url, api_key, opener=None):
+    opener = opener or default_opener()
     for start in range(0, len(series), MAX_SERIES_PER_REQUEST):
         request = urllib.request.Request(
             url, data=gzip.compress(json.dumps({"series": series[start:start + MAX_SERIES_PER_REQUEST]}).encode()),

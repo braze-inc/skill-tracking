@@ -7,8 +7,14 @@ import statistics
 import subprocess
 import sys
 import time
+import urllib.error
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+
+MINIMUM_PYTHON = (3, 12)
+if sys.version_info < MINIMUM_PYTHON:
+    sys.exit(f"error: skill-tracking needs Python {'.'.join(map(str, MINIMUM_PYTHON))} or newer; "
+             f"{sys.executable} is {sys.version.split()[0]}")
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -102,6 +108,15 @@ def collect(args):
 
 def send(args):
     """Collect the last weeks and send them as weekly metrics: what the scheduled job runs."""
+    try:
+        send_weekly_metrics(args)
+    except (urllib.error.URLError, TimeoutError, ConnectionError, RuntimeError) as error:
+        sys.exit(f"{format_timestamp(datetime.now(timezone.utc))} error: could not reach Datadog "
+                 f"({uploader.describe_error(error)}); nothing more was "
+                 "sent. The next weekly run sends these weeks again.")
+
+
+def send_weekly_metrics(args):
     now = datetime.now(timezone.utc)
     api_key = None
     if not args.dry_run:
@@ -143,8 +158,12 @@ def schedule(args):
     if problem:
         warn(f"{problem}; the job will send sessions without PR data until you fix it.")
     archive = weekly_job.install_archive(args.tool_name, args.entry_point, Path(args.state_dir))
-    agent = weekly_job.launch_agent(args.tool_name, sys.executable, archive, args.weekday, args.hour,
-                                    weekly_job.path_entries())
+    path_entries = weekly_job.path_entries()
+    python_command = weekly_job.python_command(path_entries)
+    if python_command != weekly_job.ENV_PYTHON:
+        warn(f"no python3 {'.'.join(map(str, MINIMUM_PYTHON))}+ on the job's PATH; the job runs {sys.executable}, "
+             "so run `schedule` again after upgrading or moving that Python.")
+    agent = weekly_job.launch_agent(args.tool_name, python_command, archive, args.weekday, args.hour, path_entries)
     weekly_job.load(args.tool_name, agent)
     day = WEEKDAYS[args.weekday]
     print(f"Scheduled: every {day} at {args.hour:02d}:00 (or at the next wake). Log: {weekly_job.log_path(args.tool_name)}")
