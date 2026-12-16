@@ -113,7 +113,7 @@ def send(args):
     except (urllib.error.URLError, TimeoutError, ConnectionError, RuntimeError) as error:
         sys.exit(f"{format_timestamp(datetime.now(timezone.utc))} error: could not reach Datadog "
                  f"({uploader.describe_error(error)}); nothing more was "
-                 "sent. The next weekly run sends these weeks again.")
+                 "sent. The next run sends these weeks again.")
 
 
 def send_weekly_metrics(args):
@@ -143,7 +143,7 @@ def send_weekly_metrics(args):
 
 def schedule(args):
     if sys.platform != "darwin":
-        sys.exit("error: the weekly job is macOS-only; run `send` from your own scheduler instead")
+        sys.exit("error: the scheduled job is macOS-only; run `send` from your own scheduler instead")
     api_key = None if args.new_key else weekly_job.keychain_key()
     if api_key and not uploader.api_key_is_valid(api_key):
         warn("the stored Datadog API key was rejected; enter it again")
@@ -165,7 +165,7 @@ def schedule(args):
              "so run `schedule` again after upgrading or moving that Python.")
     agent = weekly_job.launch_agent(args.tool_name, python_command, archive, args.weekday, args.hour, path_entries)
     weekly_job.load(args.tool_name, agent)
-    day = WEEKDAYS[args.weekday]
+    day = "day" if args.weekday is None else WEEKDAYS[args.weekday]
     print(f"Scheduled: every {day} at {args.hour:02d}:00 (or at the next wake). Log: {weekly_job.log_path(args.tool_name)}")
     if not args.no_run_now:
         print("Sending now to check it works...")
@@ -176,7 +176,7 @@ def unschedule(args):
     weekly_job.remove(args.tool_name, Path(args.state_dir))
     if args.forget_key:
         weekly_job.forget_key()
-    print("Removed the weekly job" + (" and the stored key." if args.forget_key else ". The key stays in your Keychain."))
+    print("Removed the scheduled job" + (" and the stored key." if args.forget_key else ". The key stays in your Keychain."))
 
 
 def load_exports(paths):
@@ -288,19 +288,20 @@ def build_parser(description="Measure Claude Code skill quality and efficiency (
     add_source_arguments(collect_parser, 30)
     collect_parser.add_argument("--export", default=str(default_export))
     collect_parser.set_defaults(handler=collect)
-    send_parser = commands.add_parser("send", help="collect recent weeks and send them as weekly metrics (the weekly job)")
+    send_parser = commands.add_parser("send", help="collect recent weeks and send them as weekly metrics (the scheduled job)")
     add_source_arguments(send_parser, 45)
     send_parser.add_argument("--state-dir", default=str(weekly_job.STATE_DIR))
     send_parser.add_argument("--dry-run", action="store_true")
     send_parser.set_defaults(handler=send)
-    schedule_parser = commands.add_parser("schedule", help="store the Datadog key and run `send` weekly (macOS)")
-    schedule_parser.add_argument("--weekday", type=int, default=1, choices=range(7), help="0 = Sunday; default Monday")
+    schedule_parser = commands.add_parser("schedule", help="store the Datadog key and run `send` daily (macOS)")
+    schedule_parser.add_argument("--weekday", type=int, choices=range(7),
+                                 help="run weekly on this day instead of daily (0 = Sunday)")
     schedule_parser.add_argument("--hour", type=int, default=10, choices=range(24))
     schedule_parser.add_argument("--new-key", action="store_true", help="replace the stored Datadog key")
     schedule_parser.add_argument("--no-run-now", action="store_true", help="don't send once right away")
     schedule_parser.add_argument("--state-dir", default=str(weekly_job.STATE_DIR))
     schedule_parser.set_defaults(handler=schedule)
-    unschedule_parser = commands.add_parser("unschedule", help="remove the weekly job")
+    unschedule_parser = commands.add_parser("unschedule", help="remove the scheduled job")
     unschedule_parser.add_argument("--forget-key", action="store_true", help="also delete the stored Datadog key")
     unschedule_parser.add_argument("--state-dir", default=str(weekly_job.STATE_DIR))
     unschedule_parser.set_defaults(handler=unschedule)

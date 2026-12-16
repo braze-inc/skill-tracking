@@ -4,9 +4,9 @@ Measures the quality and efficiency of the `braze-pde:developing-features` skill
 `braze-currents:developing-currents-features`) from local Claude Code transcripts plus GitHub PR data.
 Hackathon prototype; stdlib only, Python 3.12, `gh` CLI for GitHub.
 
-## Team setup: weekly job (macOS, about 2 minutes)
+## Team setup: daily job (macOS, about 2 minutes)
 
-Each engineer runs a background job that, once a week, reads their own last 45 days of Claude Code (or Cursor) sessions,
+Each engineer runs a background job that, once a day, reads their own last 45 days of Claude Code (or Cursor) sessions,
 looks up their PRs with their own `gh` login, and sends weekly metrics (metadata only; see Privacy guarantees) to the
 "Weekly trends" section of the [dashboard](https://app.datadoghq.com/dashboard/zv8-2b8-v32/skill-tracking-developing-features).
 Nothing is sent from the folder you clone into: the job runs a copy in `~/Library/Application Support/skill-tracking/`.
@@ -27,10 +27,10 @@ python3 track.py schedule            # Cursor users: python3 cursor_track.py sch
 ```
 
 It asks for the key (input hidden), checks it with Datadog, stores it in your login Keychain (item
-`skill-tracking-datadog`), installs a LaunchAgent that runs every Monday at 10:00 (or at the next wake if the laptop was
+`skill-tracking-datadog`), installs a LaunchAgent that runs every day at 10:00 (or at the next wake if the laptop was
 asleep), and sends once right away so you can see it work. The output ends with `sent N weekly metric series`.
 If Datadog can't be reached (for example right after the laptop wakes), the job retries for about 3 minutes, then logs
-`could not reach Datadog`; the next weekly run sends those weeks again. The job starts Python as `/usr/bin/env python3`
+`could not reach Datadog`; the next day's run sends those weeks again. The job starts Python as `/usr/bin/env python3`
 when that finds Python 3.12+, so Homebrew upgrades don't break it; otherwise `schedule` warns that you must run it again
 after upgrading Python.
 
@@ -45,7 +45,7 @@ python3 track.py unschedule                                      # remove the jo
 ```
 
 What the last run collected is in `~/Library/Application Support/skill-tracking/skill-tracking-last-export.json`.
-`--weekday` (0 = Sunday) and `--hour` change the schedule. Cursor users run `cursor_track.py` instead, and its files
+`--hour` changes the time; `--weekday` (0 = Sunday) runs it weekly on that day instead. Cursor users run `cursor_track.py` instead, and its files
 are named `skill-tracking-cursor` (log, export).
 
 **For the organizer, once:** Datadog keeps these points only when historical ingestion is on for the
@@ -149,7 +149,7 @@ hour unless Historical Metrics Ingestion is enabled for the prefix (see Team set
 to appear. Historical metrics can't be distributions, so weekly values are means (sum ÷ `pr.measured{measure:<field>}`),
 not medians. Datadog keeps the latest value per metric, tag set and timestamp, so re-sending replaces weekly points rather
 than doubling them; that is why no tag may change after a record is first sent (v1, `skill_tracking.weekly.*`, tagged PRs
-with their state and is abandoned). The weekly job collects 45 days but sends a PR's opened-time values (cost, time to PR,
+with their state and is abandoned). The scheduled job collects 45 days but sends a PR's opened-time values (cost, time to PR,
 interventions) only while its first activity is at least 14 days inside that window, so a PR whose oldest sessions have
 dropped out is not overwritten with a smaller cost. Two engineers sending the same PR overwrite each other's opened-time
 values rather than adding up. `--no-logs` sends only these metrics; `--no-metrics` sends only logs.

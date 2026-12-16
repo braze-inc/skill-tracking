@@ -1,4 +1,4 @@
-"""macOS plumbing for the weekly job: the Datadog key in the login Keychain, the tracker copied out of folders a
+"""macOS plumbing for the scheduled job: the Datadog key in the login Keychain, the tracker copied out of folders a
 background job can't read (Desktop, Documents, Downloads), and a LaunchAgent that runs `send` once a week."""
 import os
 import plistlib
@@ -75,7 +75,7 @@ def launch_agent(tool_name, python_command, archive, weekday, hour, path_entries
     return {
         "Label": label(tool_name),
         "ProgramArguments": [*python_command, str(archive), "send"],
-        "StartCalendarInterval": {"Weekday": weekday, "Hour": hour, "Minute": 0},
+        "StartCalendarInterval": {"Hour": hour, "Minute": 0} | ({} if weekday is None else {"Weekday": weekday}),
         "EnvironmentVariables": {"PATH": job_path(path_entries)},
         "StandardOutPath": str(log_path(tool_name)),
         "StandardErrorPath": str(log_path(tool_name)),

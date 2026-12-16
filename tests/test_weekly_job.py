@@ -14,14 +14,18 @@ from tests import fixtures as f
 
 
 class LaunchAgentTest(unittest.TestCase):
-    def test_runs_send_weekly_with_a_path_that_finds_gh(self):
-        agent = weekly_job.launch_agent("skill-tracking", weekly_job.ENV_PYTHON, Path("/s/skill-tracking.pyz"), 1, 10,
+    def test_runs_send_daily_with_a_path_that_finds_gh(self):
+        agent = weekly_job.launch_agent("skill-tracking", weekly_job.ENV_PYTHON, Path("/s/skill-tracking.pyz"), None, 10,
                                         ["/gh/bin", "/py/bin", "/usr/bin", "/gh/bin"])
         self.assertEqual(agent["Label"], "com.braze.skill-tracking")
         self.assertEqual(agent["ProgramArguments"], ["/usr/bin/env", "python3", "/s/skill-tracking.pyz", "send"])
-        self.assertEqual(agent["StartCalendarInterval"], {"Weekday": 1, "Hour": 10, "Minute": 0})
+        self.assertEqual(agent["StartCalendarInterval"], {"Hour": 10, "Minute": 0})
         self.assertEqual(agent["EnvironmentVariables"]["PATH"], "/gh/bin:/py/bin:/usr/bin")
         self.assertTrue(agent["StandardOutPath"].endswith("Library/Logs/skill-tracking.log"))
+
+    def test_runs_weekly_when_given_a_weekday(self):
+        agent = weekly_job.launch_agent("skill-tracking", weekly_job.ENV_PYTHON, Path("/s/skill-tracking.pyz"), 1, 10, [])
+        self.assertEqual(agent["StartCalendarInterval"], {"Weekday": 1, "Hour": 10, "Minute": 0})
 
 
 class PythonCommandTest(unittest.TestCase):
