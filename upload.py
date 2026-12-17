@@ -1,5 +1,7 @@
 import json
 import os
+import sys
+import time
 import urllib.error
 import urllib.request
 
@@ -9,6 +11,40 @@ MAX_LOGS = 1000
 MAX_BYTES = 5_000_000
 SOURCE = "skill-tracking"
 SERVICE = "developing-features"
+RETRY_DELAYS_SECONDS = (5, 15, 45, 120)
+
+
+def is_transient(error):
+    """Worth retrying: no network yet (a laptop just woke), a timeout, rate limiting or a server error."""
+    if isinstance(error, urllib.error.HTTPError):
+        return error.code == 429 or error.code >= 500
+    return isinstance(error, (urllib.error.URLError, TimeoutError, ConnectionError))
+
+
+def describe_error(error):
+    if isinstance(error, urllib.error.HTTPError):
+        return f"HTTP {error.code}"
+    if isinstance(error, urllib.error.URLError):
+        return str(error.reason)
+    return str(error) or type(error).__name__
+
+
+def with_retries(opener, delays=RETRY_DELAYS_SECONDS, sleep=time.sleep):
+    """Wraps an opener so transient failures are retried after each delay in turn; the last failure is raised."""
+    def open_with_retries(request, timeout):
+        for delay in (*delays, None):
+            try:
+                return opener(request, timeout=timeout)
+            except (urllib.error.URLError, TimeoutError, ConnectionError) as error:
+                if delay is None or not is_transient(error):
+                    raise
+                print(f"warning: {request.full_url} failed ({describe_error(error)}); retrying in {delay}s", file=sys.stderr)
+                sleep(delay)
+    return open_with_retries
+
+
+def default_opener():
+    return with_retries(urllib.request.urlopen)
 
 
 def merge_exports(exports):
@@ -59,7 +95,8 @@ def intake_url(environ=os.environ):
     return f"https://http-intake.logs.{environ.get('DD_SITE', 'datadoghq.com')}/api/v2/logs"
 
 
-def post_batches(batches, url, api_key, opener=urllib.request.urlopen):
+def post_batches(batches, url, api_key, opener=None):
+    opener = opener or default_opener()
     for batch in batches:
         request = urllib.request.Request(
             url, data=json.dumps(batch).encode(), method="POST",
@@ -70,7 +107,8 @@ def post_batches(batches, url, api_key, opener=urllib.request.urlopen):
                 raise RuntimeError(f"intake returned HTTP {response.status}")
 
 
-def api_key_is_valid(api_key, environ=os.environ, opener=urllib.request.urlopen):
+def api_key_is_valid(api_key, environ=os.environ, opener=None):
+    opener = opener or default_opener()
     site = environ.get("DD_SITE", "datadoghq.com")
     request = urllib.request.Request(f"https://api.{site}/api/v1/validate", headers={"DD-API-KEY": api_key})
     try:
