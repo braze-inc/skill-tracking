@@ -5,8 +5,10 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import urllib.error
 import zipfile
 from pathlib import Path
+from unittest import mock
 
 import track
 import weekly_job
@@ -92,9 +94,6 @@ class SendDryRunTest(unittest.TestCase):
 
 class SendFailureTest(unittest.TestCase):
     def test_unreachable_datadog_exits_with_a_clear_line(self):
-        import urllib.error
-        from unittest import mock
-
         with tempfile.TemporaryDirectory() as root, \
                 mock.patch.dict("os.environ", {"DD_API_KEY": "k"}), \
                 mock.patch("upload.api_key_is_valid", side_effect=urllib.error.URLError("no route to host")):
