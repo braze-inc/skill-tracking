@@ -5,6 +5,8 @@ import json
 import tempfile
 import threading
 import unittest
+import urllib.error
+import urllib.request
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
@@ -183,6 +185,40 @@ class UploadTest(unittest.TestCase):
 
         self.assertTrue(uploader.api_key_is_valid("k", {}, lambda request, timeout: Response(b'{"valid": true}')))
         self.assertFalse(uploader.api_key_is_valid("k", {}, rejected))
+
+    def test_transient_failures_are_retried_then_succeed(self):
+        failures = [urllib.error.URLError("offline"), urllib.error.HTTPError("u", 503, "x", {}, None)]
+        sleeps = []
+
+        def opener(request, timeout):
+            if failures:
+                raise failures.pop(0)
+            return "ok"
+
+        retrying = uploader.with_retries(opener, delays=(1, 2, 3), sleep=sleeps.append)
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(retrying(urllib.request.Request("https://example.invalid/x"), 30), "ok")
+        self.assertEqual(sleeps, [1, 2])
+
+    def test_client_errors_are_not_retried(self):
+        sleeps = []
+
+        def opener(request, timeout):
+            raise urllib.error.HTTPError("u", 403, "Forbidden", {}, None)
+
+        with self.assertRaises(urllib.error.HTTPError):
+            uploader.with_retries(opener, delays=(1,), sleep=sleeps.append)(urllib.request.Request("https://e.invalid"), 30)
+        self.assertEqual(sleeps, [])
+
+    def test_gives_up_after_the_last_delay(self):
+        sleeps = []
+
+        def opener(request, timeout):
+            raise urllib.error.URLError("offline")
+
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(urllib.error.URLError):
+            uploader.with_retries(opener, delays=(1, 2), sleep=sleeps.append)(urllib.request.Request("https://e.invalid"), 30)
+        self.assertEqual(sleeps, [1, 2])
 
     def test_intake_url_honours_site(self):
         self.assertEqual(uploader.intake_url({"DD_SITE": "datadoghq.eu"}), "https://http-intake.logs.datadoghq.eu/api/v2/logs")
